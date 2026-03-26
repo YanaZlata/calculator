@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Efficiency Audit · Рассчитай потенциал автоматизации</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #030a12;
+  --surface:  rgba(8,20,38,0.85);
+  --s2:       rgba(0,240,255,0.04);
+  --border:   rgba(0,240,255,0.10);
+  --border2:  rgba(0,240,255,0.22);
+  --cyan:     #00f0ff;
+  --cglow:    rgba(0,240,255,0.30);
+  --green:    #00ff88;
+  --gglow:    rgba(0,255,136,0.28);
+  --amber:    #ffb800;
+  --violet:   #aa55ff;
+  --red:      #ff3a5c;
+  --text:     #cee8f4;
+  --muted:    #5a8099;
+  --dim:      #2a4455;
+  --fh: 'Orbitron', monospace;
+  --fu: 'Rajdhani', sans-serif;
+  --fm: 'JetBrains Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  font-family: var(--fu);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 16px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ── BACKGROUND ── */
+.bg-grid {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,240,255,0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,0.022) 1px, transparent 1px);
+  background-size: 44px 44px;
+  animation: gridDrift 80s linear infinite;
+}
+@keyframes gridDrift { to { background-position: 44px 44px; } }
+.bg-orb {
+  position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+  filter: blur(110px);
+}
+.orb1 {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(0,240,255,0.09), transparent 65%);
+  top: -200px; left: -150px;
+  animation: o1 35s ease-in-out infinite alternate;
+}
+.orb2 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(0,255,136,0.07), transparent 65%);
+  bottom: -100px; right: -80px;
+  animation: o2 28s ease-in-out infinite alternate;
+}
+@keyframes o1 { to { transform: translate(80px, 100px) scale(1.15); } }
+@keyframes o2 { to { transform: translate(-50px, -70px) scale(0.9); } }
+.scanlines {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: repeating-linear-gradient(to bottom,
+    transparent 0, transparent 3px,
+    rgba(0,0,0,0.07) 3px, rgba(0,0,0,0.07) 4px);
+}
+
+/* ── CARD ── */
+.card {
+  position: relative; z-index: 2;
+  width: 100%; max-width: 660px;
+  background: var(--surface);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 40px 44px;
+  box-shadow: 0 0 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,240,255,0.04);
+}
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0.35;
+  border-radius: 2px;
+}
+@media (max-width: 600px) { .card { padding: 28px 22px; border-radius: 18px; } }
+
+/* ── PROGRESS STEPS ── */
+.steps-bar {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0; margin-bottom: 36px;
+}
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--fm); font-size: 11px; font-weight: 500;
+  border: 1.5px solid var(--border2);
+  color: var(--muted);
+  transition: all 0.4s cubic-bezier(0.16,1,0.3,1);
+  flex-shrink: 0; position: relative; z-index: 1;
+}
+.step-dot.active {
+  border-color: var(--cyan); color: var(--cyan);
+  box-shadow: 0 0 14px var(--cglow);
+  background: rgba(0,240,255,0.08);
+}
+.step-dot.done {
+  border-color: var(--green); color: var(--green);
+  background: rgba(0,255,136,0.1);
+  box-shadow: 0 0 12px var(--gglow);
+}
+.step-line {
+  flex: 1; max-width: 80px; height: 1.5px;
+  background: var(--border);
+  position: relative; overflow: hidden;
+}
+.step-line .fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--green); width: 0%;
+  transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.step-label {
+  font-family: var(--fm); font-size: 10px;
+  color: var(--muted); letter-spacing: 0.08em;
+  position: absolute; top: 34px; left: 50%; transform: translateX(-50%);
+  white-space: nowrap;
+}
+.step-dot-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+/* ── TYPOGRAPHY ── */
+.tag {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 12px;
+  border: 1px solid rgba(0,240,255,0.2);
+  border-radius: 20px;
+  font-family: var(--fm); font-size: 10px;
+  color: var(--cyan); letter-spacing: 0.12em;
+  background: rgba(0,240,255,0.05);
+  margin-bottom: 16px;
+}
+.tag-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+h1 {
+  font-family: var(--fh); font-size: clamp(22px, 4vw, 30px);
+  font-weight: 900; letter-spacing: 0.04em;
+  line-height: 1.15; margin-bottom: 8px;
+}
+.h1-accent { color: var(--cyan); text-shadow: 0 0 20px var(--cglow); }
+.sub {
+  font-family: var(--fu); font-size: 14px; color: var(--muted);
+  line-height: 1.6; margin-bottom: 32px;
+}
+
+.step-title {
+  font-family: var(--fh); font-size: 15px; font-weight: 700;
+  letter-spacing: 0.08em; color: var(--cyan);
+  margin-bottom: 6px;
+}
+.step-hint {
+  font-size: 13px; color: var(--muted); margin-bottom: 24px;
+}
+
+/* ── BIZ TYPE PICKER ── */
+.biz-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-bottom: 26px;
+}
+@media (max-width: 450px) { .biz-grid { grid-template-columns: repeat(2, 1fr); } }
+.biz-card {
+  padding: 14px 10px;
+  background: rgba(0,0,0,0.25);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  text-align: center; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+  user-select: none;
+}
+.biz-card:hover { border-color: var(--border2); background: var(--s2); transform: translateY(-2px); }
+.biz-card.selected {
+  border-color: var(--cyan);
+  background: rgba(0,240,255,0.07);
+  box-shadow: 0 0 16px rgba(0,240,255,0.12);
+}
+.biz-icon { font-size: 22px; margin-bottom: 6px; }
+.biz-label { font-size: 12px; font-weight: 600; color: var(--text); letter-spacing: 0.04em; }
+
+/* ── SLIDERS ── */
+.field { margin-bottom: 22px; }
+.field-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 8px;
+}
+.field-label {
+  font-family: var(--fm); font-size: 11px;
+  color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.field-val {
+  font-family: var(--fm); font-size: 14px; font-weight: 500;
+  color: var(--cyan); letter-spacing: 0.04em;
+}
+.slider-wrap { position: relative; }
+input[type=range] {
+  width: 100%; height: 3px;
+  background: rgba(0,240,255,0.1);
+  border-radius: 2px; appearance: none; outline: none; cursor: pointer;
+  border: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cglow);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+.field-note {
+  font-family: var(--fm); font-size: 10px;
+  color: var(--dim); margin-top: 5px;
+  letter-spacing: 0.06em;
+}
+
+/* ── TIME AUDIT CATEGORIES ── */
+.category-row {
+  display: grid; grid-template-columns: 26px 1fr 36px;
+  align-items: center; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--border);
+}
+.category-row:last-child { border-bottom: none; }
+.cat-icon { font-size: 18px; }
+.cat-info { }
+.cat-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.cat-desc { font-family: var(--fm); font-size: 10px; color: var(--muted); letter-spacing: 0.06em; }
+.cat-auto-rate {
+  font-family: var(--fm); font-size: 9px;
+  color: var(--green); letter-spacing: 0.06em;
+  margin-top: 3px;
+}
+.cat-hrs {
+  font-family: var(--fm); font-size: 14px; font-weight: 500;
+  color: var(--cyan); text-align: right;
+}
+.cat-slider { grid-column: 2 / -1; padding: 4px 0 0; }
+.cat-slider input[type=range] { }
+
+.total-hours-row {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 18px; padding: 14px 18px;
+  background: rgba(0,240,255,0.04);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+}
+.total-label { font-family: var(--fm); font-size: 11px; color: var(--muted); letter-spacing: 0.1em; }
+.total-val { font-family: var(--fh); font-size: 18px; font-weight: 700; color: var(--cyan); }
+.total-val span { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+
+/* ── BUTTONS ── */
+.btn {
+  display: block; width: 100%;
+  padding: 14px 24px;
+  border: 1.5px solid var(--cyan);
+  border-radius: 12px;
+  background: rgba(0,240,255,0.07);
+  color: var(--cyan);
+  font-family: var(--fu); font-size: 14px; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  cursor: pointer; text-align: center;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+.btn:hover {
+  background: rgba(0,240,255,0.13);
+  box-shadow: 0 0 20px var(--cglow);
+  transform: translateY(-2px);
+}
+.btn:active { transform: translateY(0); }
+.btn-ghost {
+  background: none; border-color: var(--border2); color: var(--muted);
+  padding: 10px 24px; font-size: 12px;
+  box-shadow: none;
+}
+.btn-ghost:hover { background: rgba(255,255,255,0.03); box-shadow: none; }
+.btn-cta {
+  border-color: var(--green); color: #000;
+  background: var(--green);
+  font-size: 15px; letter-spacing: 0.1em;
+  box-shadow: 0 0 24px var(--gglow), 0 4px 20px rgba(0,0,0,0.3);
+}
+.btn-cta:hover {
+  background: #33ffaa;
+  box-shadow: 0 0 36px rgba(0,255,136,0.5), 0 6px 24px rgba(0,0,0,0.4);
+  border-color: #33ffaa;
+}
+.btn-row { display: flex; gap: 10px; margin-top: 28px; }
+.btn-row .btn { flex: 1; }
+
+/* ── RESULTS ── */
+.results-header {
+  text-align: center; margin-bottom: 28px;
+}
+.results-name {
+  font-family: var(--fh); font-size: 13px; letter-spacing: 0.12em;
+  color: var(--muted); margin-bottom: 6px;
+}
+.results-headline {
+  font-family: var(--fh); font-size: clamp(18px, 3vw, 24px);
+  font-weight: 900; letter-spacing: 0.04em; line-height: 1.2;
+}
+.results-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+.metrics-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; margin-bottom: 22px;
+}
+.metric {
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px 16px;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.metric::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+}
+.metric-cyan::after   { background: linear-gradient(90deg, var(--cyan), transparent); }
+.metric-green::after  { background: linear-gradient(90deg, var(--green), transparent); }
+.metric-amber::after  { background: linear-gradient(90deg, var(--amber), transparent); }
+.metric-violet::after { background: linear-gradient(90deg, var(--violet), transparent); }
+.metric:hover { border-color: var(--border2); box-shadow: 0 0 16px rgba(0,240,255,0.04); }
+.metric-icon { font-size: 18px; margin-bottom: 8px; }
+.metric-label {
+  font-family: var(--fm); font-size: 10px;
+  color: var(--muted); letter-spacing: 0.12em;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.metric-value {
+  font-family: var(--fh); font-weight: 700; line-height: 1;
+  font-size: clamp(20px, 3.5vw, 28px);
+}
+.metric-cyan   .metric-value { color: var(--cyan); text-shadow: 0 0 14px var(--cglow); }
+.metric-green  .metric-value { color: var(--green); text-shadow: 0 0 14px var(--gglow); }
+.metric-amber  .metric-value { color: var(--amber); text-shadow: 0 0 12px rgba(255,184,0,0.35); }
+.metric-violet .metric-value { color: var(--violet); text-shadow: 0 0 12px rgba(170,85,255,0.35); }
+.metric-note { font-family: var(--fm); font-size: 10px; color: var(--muted); margin-top: 6px; }
+
+/* ── AUTOMATION BREAKDOWN ── */
+.breakdown-title {
+  font-family: var(--fm); font-size: 11px;
+  color: var(--muted); letter-spacing: 0.12em;
+  text-transform: uppercase; margin-bottom: 14px;
+}
+.breakdown-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 11px;
+}
+.br-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+.br-label { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; }
+.br-bar-outer {
+  width: 120px; height: 6px; flex-shrink: 0;
+  background: rgba(0,240,255,0.08);
+  border-radius: 3px; overflow: hidden;
+}
+.br-bar-inner {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--cyan), var(--green));
+  transition: width 1.2s cubic-bezier(0.16,1,0.3,1);
+}
+.br-pct {
+  font-family: var(--fm); font-size: 11px; color: var(--green);
+  width: 32px; text-align: right; flex-shrink: 0;
+}
+
+/* ── INSIGHT BOX ── */
+.insight {
+  margin: 20px 0;
+  padding: 16px 18px;
+  background: rgba(0,240,255,0.03);
+  border: 1px solid rgba(0,240,255,0.12);
+  border-left: 3px solid var(--cyan);
+  border-radius: 0 10px 10px 0;
+}
+.insight-label {
+  font-family: var(--fm); font-size: 10px; color: var(--cyan);
+  letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px;
+}
+.insight-text { font-size: 14px; color: var(--text); line-height: 1.6; }
+
+/* ── CTA SECTION ── */
+.cta-section { margin-top: 26px; text-align: center; }
+.cta-note {
+  font-family: var(--fm); font-size: 11px; color: var(--muted);
+  letter-spacing: 0.06em; margin-bottom: 16px;
+  line-height: 1.7;
+}
+
+/* ── DIVIDER ── */
+.divider {
+  height: 1px; background: var(--border);
+  margin: 22px 0;
+  position: relative;
+}
+.divider::after {
+  content: '◆';
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  font-size: 8px; color: var(--border2);
+  background: var(--bg); padding: 0 8px;
+}
+
+/* ── ROI GAUGE ── */
+.roi-gauge {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 18px 16px 14px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 20px;
+  position: relative; overflow: hidden;
+}
+.roi-gauge::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber), transparent);
+}
+.gauge-label {
+  font-family: var(--fm); font-size: 10px;
+  color: var(--muted); letter-spacing: 0.12em;
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.gauge-track {
+  width: 100%; height: 10px;
+  background: rgba(0,0,0,0.4);
+  border-radius: 5px; overflow: hidden; position: relative;
+  margin-bottom: 10px;
+}
+.gauge-fill {
+  height: 100%; border-radius: 5px;
+  background: linear-gradient(90deg, #ff3a5c, var(--amber), var(--green));
+  transition: width 1.5s cubic-bezier(0.16,1,0.3,1);
+}
+.gauge-ticks {
+  display: flex; justify-content: space-between; width: 100%;
+}
+.gauge-tick {
+  font-family: var(--fm); font-size: 9px; color: var(--dim);
+  letter-spacing: 0.04em;
+}
+.gauge-big {
+  font-family: var(--fh); font-weight: 900;
+  font-size: clamp(28px, 5vw, 38px);
+  color: var(--amber);
+  text-shadow: 0 0 20px rgba(255,184,0,0.4);
+  margin: 6px 0 2px;
+  line-height: 1;
+}
+.gauge-desc {
+  font-family: var(--fm); font-size: 11px;
+  color: var(--muted); letter-spacing: 0.06em;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeIn  { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.step-panel { animation: fadeIn 0.5s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* ── FOOTER ── */
+.footer {
+  margin-top: 24px; text-align: center;
+  font-family: var(--fm); font-size: 9px;
+  color: var(--dim); letter-spacing: 0.14em; text-transform: uppercase;
+}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="scanlines"></div>
+
+<div class="card">
+
+  <!-- STEPS BAR -->
+  <div class="steps-bar" id="stepsBar">
+    <div class="step-dot-wrap">
+      <div class="step-dot active" id="dot1">1</div>
+      <span class="step-label">Профиль</span>
+    </div>
+    <div class="step-line"><div class="fill" id="line1"></div></div>
+    <div class="step-dot-wrap">
+      <div class="step-dot" id="dot2">2</div>
+      <span class="step-label">Аудит времени</span>
+    </div>
+    <div class="step-line"><div class="fill" id="line2"></div></div>
+    <div class="step-dot-wrap">
+      <div class="step-dot" id="dot3">3</div>
+      <span class="step-label">Ваш отчёт</span>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 1: PROFILE ═══ -->
+  <div id="step1" class="step-panel">
+    <div class="tag"><span class="tag-dot"></span>AI EFFICIENCY AUDIT</div>
+    <h1>Сколько стоит твой<br>«<span class="h1-accent">Человеческий Налог</span>»?</h1>
+    <p class="sub">Ответь на 2 шага — и получишь реальный расчёт потерь и потенциала AI-автоматизации для своего бизнеса.</p>
+
+    <div class="step-title">ШАГ 1 — ПРОФИЛЬ БИЗНЕСА</div>
+    <p class="step-hint">Выбери тип бизнеса и укажи ключевые параметры</p>
+
+    <!-- Business type -->
+    <div class="biz-grid" id="bizGrid">
+      <div class="biz-card selected" data-biz="freelancer">
+        <div class="biz-icon">🧑‍💻</div>
+        <div class="biz-label">Фрилансер</div>
+      </div>
+      <div class="biz-card" data-biz="agency">
+        <div class="biz-icon">🏢</div>
+        <div class="biz-label">Агентство</div>
+      </div>
+      <div class="biz-card" data-biz="coach">
+        <div class="biz-icon">🎓</div>
+        <div class="biz-label">Эксперт / Коуч</div>
+      </div>
+      <div class="biz-card" data-biz="ecom">
+        <div class="biz-icon">🛒</div>
+        <div class="biz-label">E-commerce</div>
+      </div>
+      <div class="biz-card" data-biz="saas">
+        <div class="biz-icon">⚡</div>
+        <div class="biz-label">SaaS / Продукт</div>
+      </div>
+      <div class="biz-card" data-biz="other">
+        <div class="biz-icon">🔧</div>
+        <div class="biz-label">Другое</div>
+      </div>
+    </div>
+
+    <!-- Revenue slider -->
+    <div class="field">
+      <div class="field-row">
+        <span class="field-label">Месячный доход</span>
+        <span class="field-val" id="revVal">$3,000</span>
+      </div>
+      <input type="range" id="rev" min="500" max="50000" step="500" value="3000">
+      <div class="field-note">Укажи средний доход за последние 3 месяца</div>
+    </div>
+
+    <!-- Hourly rate slider -->
+    <div class="field">
+      <div class="field-row">
+        <span class="field-label">Твоя ставка</span>
+        <span class="field-val" id="rateVal">$30/ч</span>
+      </div>
+      <input type="range" id="rate" min="5" max="300" step="5" value="30">
+      <div class="field-note">Сколько стоит 1 час твоего времени (или среднее по команде)</div>
+    </div>
+
+    <button class="btn" onclick="goStep(2)">Далее — Аудит времени →</button>
+  </div>
+
+  <!-- ═══ STEP 2: TIME AUDIT ═══ -->
+  <div id="step2" class="step-panel" style="display:none">
+    <div class="step-title">ШАГ 2 — АУДИТ ВРЕМЕНИ</div>
+    <p class="step-hint">Сколько часов в неделю уходит на рутину в каждой категории?</p>
+
+    <div id="categoriesContainer">
+      <!-- Rendered by JS -->
+    </div>
+
+    <div class="total-hours-row">
+      <span class="total-label">▶ Рутина в неделю</span>
+      <span class="total-val" id="totalHrs">0<span>ч / нед</span></span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="goStep(1)">← Назад</button>
+      <button class="btn" id="toResultsBtn" onclick="goStep(3)" style="opacity:.5;pointer-events:none">Рассчитать отчёт →</button>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 3: RESULTS ═══ -->
+  <div id="step3" class="step-panel" style="display:none">
+
+    <div class="results-header">
+      <div class="results-name" id="resultsName">АНАЛИЗ ДЛЯ ФРИЛАНСЕРА</div>
+      <div class="results-headline">Твой AI-потенциал<br><span class="h1-accent" id="resultsHeadline">рассчитан</span></div>
+      <div class="results-sub" id="resultsSub">На основе твоих данных — реальные цифры</div>
+    </div>
+
+    <!-- ROI GAUGE -->
+    <div class="roi-gauge">
+      <div class="gauge-label">ROI автоматизации — первый год</div>
+      <div class="gauge-big" id="roiVal">—</div>
+      <div class="gauge-track" style="margin: 0 0 8px;">
+        <div class="gauge-fill" id="gaugeFill" style="width:0%"></div>
+      </div>
+      <div class="gauge-ticks">
+        <span class="gauge-tick">0x</span>
+        <span class="gauge-tick">5x</span>
+        <span class="gauge-tick">10x</span>
+        <span class="gauge-tick">15x+</span>
+      </div>
+      <div class="gauge-desc" id="paybackDesc">Срок окупаемости: —</div>
+    </div>
+
+    <!-- METRICS GRID -->
+    <div class="metrics-grid">
+      <div class="metric metric-cyan">
+        <div class="metric-icon">⏱️</div>
+        <div class="metric-label">Часов в месяц AI освободит</div>
+        <div class="metric-value" id="mFreeHrs">—</div>
+        <div class="metric-note" id="mFreeHrsNote">ч / мес</div>
+      </div>
+      <div class="metric metric-green">
+        <div class="metric-icon">💰</div>
+        <div class="metric-label">Прямая экономия в год</div>
+        <div class="metric-value" id="mSavings">—</div>
+        <div class="metric-note">стоимость твоего освобождённого времени</div>
+      </div>
+      <div class="metric metric-amber">
+        <div class="metric-icon">🚀</div>
+        <div class="metric-label">Потенциал роста дохода</div>
+        <div class="metric-value" id="mRevUp">—</div>
+        <div class="metric-note">если 25% освобождённого времени → клиенты</div>
+      </div>
+      <div class="metric metric-violet">
+        <div class="metric-icon">📊</div>
+        <div class="metric-label">Общая ценность в год</div>
+        <div class="metric-value" id="mTotal">—</div>
+        <div class="metric-note">экономия + рост дохода</div>
+      </div>
+    </div>
+
+    <!-- BREAKDOWN -->
+    <div class="breakdown-title">◈ Автоматизация по категориям</div>
+    <div id="breakdownContainer"></div>
+
+    <!-- INSIGHT -->
+    <div class="insight" id="insightBox">
+      <div class="insight-label">▶ AI-анализ</div>
+      <div class="insight-text" id="insightText">—</div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-section">
+      <div class="cta-note">
+        Это расчёт прямых потерь.<br>
+        На AI-аудите разбираем конкретные процессы и строим дорожную карту автоматизации.
+      </div>
+      <a id="ctaLink" href="https://t.me/YOUR_HANDLE" target="_blank" style="text-decoration:none">
+        <button class="btn btn-cta">🚀 Забронировать AI-Аудит — Бесплатно</button>
+      </a>
+    </div>
+
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="btn btn-ghost" onclick="goStep(2)">← Пересчитать</button>
+      <button class="btn btn-ghost" onclick="goStep(1)" style="flex:0.5">Сначала</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer" style="position:relative;z-index:2;">Powered by AI Automation Intelligence</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+const CATEGORIES = [
+  { id:'email',   icon:'📧', name:'Email и коммуникация',        desc:'Ответы, переписка, CRM',          rate:0.72, defaultHrs:5  },
+  { id:'content', icon:'✍️', name:'Контент и соцсети',           desc:'Посты, тексты, оформление',       rate:0.52, defaultHrs:5  },
+  { id:'reports', icon:'📊', name:'Отчёты и документы',          desc:'Договора, брифы, аналитика',      rate:0.82, defaultHrs:3  },
+  { id:'leads',   icon:'🎯', name:'Лидген и аутрич',             desc:'Поиск клиентов, follow-up',       rate:0.68, defaultHrs:4  },
+  { id:'admin',   icon:'📅', name:'Админ и планирование',        desc:'Расписание, счета, задачи',       rate:0.88, defaultHrs:3  },
+];
+
+const BIZ_LABELS = {
+  freelancer: 'ФРИЛАНСЕР',
+  agency:     'АГЕНТСТВО',
+  coach:      'ЭКСПЕРТ / КОУЧа',
+  ecom:       'E-COMMERCE',
+  saas:       'SAAS / ПРОДУКТ',
+  other:      'ПРЕДПРИНИМАТЕЛЬ',
+};
+
+// Average AI implementation investment (audit + setup)
+const AVG_INVESTMENT = 3500;
+
+let selectedBiz = 'freelancer';
+let catHours = {};
+CATEGORIES.forEach(c => catHours[c.id] = c.defaultHrs);
+
+// ─── STEP NAVIGATION ─────────────────────────────────────────────────────────
+function goStep(n) {
+  [1,2,3].forEach(i => {
+    document.getElementById('step'+i).style.display = i===n ? 'block' : 'none';
+    document.getElementById('step'+i).style.animation = i===n ? 'fadeIn .45s ease both' : '';
+  });
+  updateStepDots(n);
+  if (n === 2) buildCategories();
+  if (n === 3) buildResults();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateStepDots(active) {
+  [1,2,3].forEach(i => {
+    const d = document.getElementById('dot'+i);
+    d.className = 'step-dot' + (i < active ? ' done' : i === active ? ' active' : '');
+    d.textContent = i < active ? '✓' : i;
+  });
+  if (document.getElementById('line1')) document.getElementById('line1').style.width = active > 1 ? '100%' : '0%';
+  if (document.getElementById('line2')) document.getElementById('line2').style.width = active > 2 ? '100%' : '0%';
+}
+
+// ─── STEP 1 LOGIC ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.biz-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.biz-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedBiz = card.dataset.biz;
+  });
+});
+
+const revSlider  = document.getElementById('rev');
+const rateSlider = document.getElementById('rate');
+
+function fmtMoney(n) {
+  if (n >= 1000) return '$' + (n/1000).toFixed(n%1000===0?0:1).replace('.0','') + 'K';
+  return '$' + n.toLocaleString();
+}
+
+revSlider.addEventListener('input', () => {
+  document.getElementById('revVal').textContent = fmtMoney(parseInt(revSlider.value));
+});
+rateSlider.addEventListener('input', () => {
+  document.getElementById('rateVal').textContent = '$' + rateSlider.value + '/ч';
+});
+
+// ─── STEP 2 LOGIC ─────────────────────────────────────────────────────────────
+function buildCategories() {
+  const cont = document.getElementById('categoriesContainer');
+  cont.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const row = document.createElement('div');
+    row.className = 'category-row';
+    row.innerHTML = `
+      <span class="cat-icon">${cat.icon}</span>
+      <div class="cat-info">
+        <div class="cat-name">${cat.name}</div>
+        <div class="cat-desc">${cat.desc}</div>
+        <div class="cat-auto-rate">AI автоматизирует: ~${Math.round(cat.rate*100)}%</div>
+      </div>
+      <div class="cat-hrs" id="hrs_${cat.id}">${catHours[cat.id]}ч</div>
+      <div class="cat-slider">
+        <input type="range" id="sl_${cat.id}" min="0" max="20" step="1" value="${catHours[cat.id]}">
+      </div>
+    `;
+    cont.appendChild(row);
+
+    document.getElementById('sl_'+cat.id).addEventListener('input', function() {
+      catHours[cat.id] = parseInt(this.value);
+      document.getElementById('hrs_'+cat.id).textContent = catHours[cat.id] + 'ч';
+      updateTotalHours();
+    });
+  });
+  updateTotalHours();
+}
+
+function updateTotalHours() {
+  const total = Object.values(catHours).reduce((a,b)=>a+b,0);
+  document.getElementById('totalHrs').innerHTML = total + '<span>ч / нед</span>';
+  const btn = document.getElementById('toResultsBtn');
+  if (total > 0) {
+    btn.style.opacity = '1';
+    btn.style.pointerEvents = 'auto';
+  } else {
+    btn.style.opacity = '.4';
+    btn.style.pointerEvents = 'none';
+  }
+}
+
+// ─── STEP 3: CALCULATE RESULTS ────────────────────────────────────────────────
+function buildResults() {
+  const monthlyRev  = parseInt(revSlider.value);
+  const hourlyRate  = parseInt(rateSlider.value);
+
+  // Hours per week freed by AI (weighted by automation rate)
+  let freedWeekly = 0;
+  let totalRoutineWeekly = 0;
+  CATEGORIES.forEach(cat => {
+    freedWeekly += catHours[cat.id] * cat.rate;
+    totalRoutineWeekly += catHours[cat.id];
+  });
+
+  const freedMonthly  = freedWeekly * 4.33;
+  const freedYearly   = freedWeekly * 52;
+  const routineYearly = totalRoutineWeekly * 52;
+
+  // Weighted average automation rate
+  const avgAutoRate = totalRoutineWeekly > 0 ? (freedWeekly / totalRoutineWeekly) : 0;
+
+  // Direct cost savings (time freed × rate)
+  const annualSavings = freedYearly * hourlyRate;
+
+  // Revenue unlock: 25% of freed hours → new client work (conservative)
+  // And the "client work" rate can be slightly above hourly rate (premium from focus)
+  const revenueUnlock = freedYearly * 0.25 * hourlyRate * 1.4;
+
+  // Total annual value
+  const totalAnnualValue = annualSavings + revenueUnlock;
+
+  // ROI vs average investment
+  const roi = totalAnnualValue / AVG_INVESTMENT;
+
+  // Payback in weeks
+  const monthlyValue = totalAnnualValue / 12;
+  const paybackWeeks = Math.round((AVG_INVESTMENT / monthlyValue) * 4.33);
+
+  // ── Render metrics ──
+  document.getElementById('resultsName').textContent = 'АНАЛИЗ ДЛЯ: ' + (BIZ_LABELS[selectedBiz] || 'БИЗНЕС');
+
+  // Headline based on ROI
+  let headline;
+  if (roi >= 12)      headline = '$' + Math.round(totalAnnualValue/1000) + 'K+ потенциал';
+  else if (roi >= 6)  headline = '$' + Math.round(totalAnnualValue/1000) + 'K годовой прирост';
+  else                headline = 'Потенциал выявлен';
+  document.getElementById('resultsHeadline').textContent = headline;
+
+  document.getElementById('resultsSub').textContent =
+    `${Math.round(freedMonthly)} ч/мес освобождается · автоматизация ~${Math.round(avgAutoRate*100)}% рутины`;
+
+  document.getElementById('mFreeHrs').textContent = Math.round(freedMonthly);
+  document.getElementById('mFreeHrsNote').textContent =
+    `≈ ${Math.round(freedMonthly / 8)} рабочих дней в месяц`;
+
+  document.getElementById('mSavings').textContent = '$' + Math.round(annualSavings).toLocaleString();
+  document.getElementById('mRevUp').textContent   = '$' + Math.round(revenueUnlock).toLocaleString();
+  document.getElementById('mTotal').textContent   = '$' + Math.round(totalAnnualValue).toLocaleString();
+
+  // ROI Gauge
+  const roiDisplay = roi >= 10 ? Math.round(roi) + 'x' : roi.toFixed(1) + 'x';
+  document.getElementById('roiVal').textContent = roiDisplay;
+  // Cap gauge fill at 15x = 100%
+  const gaugePct = Math.min(100, (roi / 15) * 100);
+  setTimeout(() => {
+    document.getElementById('gaugeFill').style.width = gaugePct + '%';
+  }, 200);
+
+  // Payback
+  let paybackText;
+  if (paybackWeeks <= 4)       paybackText = `Окупается за ~${paybackWeeks} нед.`;
+  else if (paybackWeeks <= 12) paybackText = `Окупается за ~${Math.round(paybackWeeks/4.3)} мес.`;
+  else                         paybackText = `Окупается за ~${Math.round(paybackWeeks/4.3)} мес.`;
+  document.getElementById('paybackDesc').textContent = paybackText;
+
+  // ── Breakdown bars ──
+  const bdCont = document.getElementById('breakdownContainer');
+  bdCont.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    if (catHours[cat.id] === 0) return;
+    const pct = Math.round(cat.rate * 100);
+    const row = document.createElement('div');
+    row.className = 'breakdown-row';
+    row.innerHTML = `
+      <span class="br-icon">${cat.icon}</span>
+      <span class="br-label">${cat.name}</span>
+      <div class="br-bar-outer"><div class="br-bar-inner" id="brbar_${cat.id}" style="width:0%"></div></div>
+      <span class="br-pct">${pct}%</span>
+    `;
+    bdCont.appendChild(row);
+    setTimeout(() => {
+      document.getElementById('brbar_'+cat.id).style.width = pct + '%';
+    }, 300);
+  });
+
+  if (bdCont.innerHTML === '') {
+    bdCont.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:8px 0;">Нет данных для отображения</div>';
+  }
+
+  // ── Personalised insight ──
+  let insightText;
+  const topCat = CATEGORIES.reduce((prev, cur) =>
+    (catHours[cur.id] * cur.rate) > (catHours[prev.id] * prev.rate) ? cur : prev
+  );
+
+  const bottleneck = catHours[topCat.id] > 0 ? topCat.name : 'рутинные задачи';
+
+  if (totalRoutineWeekly >= 20) {
+    insightText = `Ты тратишь ${totalRoutineWeekly}+ часов в неделю на рутину — это критический уровень. Самый большой ресурс: «${bottleneck}» (${Math.round(catHours[topCat.id] * topCat.rate * 4.33)} ч/мес автоматизируются). При доходе ${fmtMoney(monthlyRev)}/мес — каждый неавтоматизированный месяц стоит тебе ${fmtMoney(Math.round(annualSavings/12))}.`;
+  } else if (totalRoutineWeekly >= 10) {
+    insightText = `${totalRoutineWeekly} ч/нед рутины — это уже ощутимые потери. Высокий потенциал в «${bottleneck}»: AI может взять на себя ~${Math.round(topCat.rate*100)}% этого блока. При окупаемости за ${paybackWeeks <= 4 ? paybackWeeks + ' нед.' : Math.round(paybackWeeks/4.3) + ' мес.'} — внедрение AI сейчас математически очевидно.`;
+  } else {
+    insightText = `Даже при ${totalRoutineWeekly} ч/нед рутины — потенциал автоматизации составляет ${fmtMoney(Math.round(annualSavings))} в год. Главная точка роста: «${bottleneck}». Небольшие бизнесы часто недооценивают кумулятивный эффект AI на горизонте 12 месяцев.`;
+  }
+  document.getElementById('insightText').textContent = insightText;
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+buildCategories();
+updateStepDots(1);
+</script>
+</body>
+</html>
